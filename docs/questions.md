@@ -11,4 +11,4 @@
 | Before teams | Who owns a shared memory after its author leaves? May an admin unshare it? | Preserve shared attribution, freeze ownership transfer pending an explicit policy | Changes deletion, unshare, transfer and export rules |
 | Before connectors | Which source has enough recurring value to justify collection? | Pick one after observing a week of manual captures | Broad email/calendar imports increase redaction and retention work |
 | Before release | How long should trash and backups retain deleted material? | Owner chooses separate recovery and backup windows. Document restore-time suppression | Short windows reduce recovery options and simplify expiry |
-| Before distribution | Should original work be private, MIT, or distributed under another license? | Private planning now. Decide on the outgoing license before publication | Distribution changes notice packaging and contributor guidance |
+| Before distribution | Should original work be private, MIT, or distributed under another license? | Public planning repository. Choose an outgoing license before inviting code reuse | Distribution changes notice packaging and contributor guidance |

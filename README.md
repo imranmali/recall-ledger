@@ -1,20 +1,106 @@
 # Recall Ledger
 
-A proposed self-hosted memory service for people who switch between AI tools. A developer records a project decision in one client, retrieves the decision and its source in another, and can see when it was superseded.
+Recall Ledger is a planned self-hosted memory service for developers and small teams who use more than one AI assistant. Its unit of memory is a **citable revision**. A client can ask which decision applies today, what applied last month, and which source supports either answer.
 
-**Status:** design only. No server, installer or deployment exists yet.
+**Project status · Design and specifications.** This public repository contains the product plan, architecture decisions and release criteria. The first delivery is an authenticated capture-and-recall workflow across two real clients. Installation instructions, supported-client claims and performance figures will follow successful tests. All capabilities described below are planned.
 
-## First demonstration
+## A decision across two tools
 
-Record “Use Pub/Sub for delivery retries” against a synthetic project in Codex. Ask a second MCP client in German which queue handles retries. Open its cited revision, correct the decision, then ask both the current and historical question. Repeat from an unrelated account. That account should learn nothing about the project.
+Suppose the Atlas project records “ADR-17 selects Pub/Sub for retry delivery” in Codex. The next day, a developer opens another MCP client and asks *Welcher Dienst übernimmt die Wiederholungen?* The intended result is the decision, its effective date and a link to the supporting revision. If Atlas later moves to another service, the old link still identifies the original decision within the reader’s current permissions.
 
-## Reading order
+| Step | What the developer sees | What the pilot must prove |
+|---|---|---|
+| Save a decision | Project, audience and source are explicit | Retrying the save creates one record |
+| Ask from another client | A short result with a source revision | The source opens under this client’s grant |
+| Correct the decision | The earlier version remains available in history | Current and historical questions resolve to their respective revisions |
+| Switch projects | The visible project and retrieval scope change together | A private distractor in another project contributes zero snippets or counts |
 
-1. [Product scope and parity map](docs/scope.md)
-2. [Domain, API and behavioral specification](docs/spec.md)
-3. [Architecture decisions](docs/adr/README.md)
-4. [Implementation sequence and release criteria](docs/delivery.md)
-5. [Questions for the owner](docs/questions.md)
-6. [Attribution and reuse](docs/provenance.md)
+The first milestone uses exact identifiers. The German paraphrase exercises the subsequent bilingual retrieval milestone. Keeping those demonstrations separate makes a weak ranking model distinguishable from a broken storage or permission boundary.
 
-Second Brain is the functional reference. Recall Ledger is an independent working name. The first candidate consumer is Imran's [memory-enabled conversational agent](https://github.com/imranmali/memory-enabled-conversational-agent). It can exercise the same API as an external client.
+## Who it is for
+
+- **An individual developer** who wants to resume project work across assistants while retaining control over records and exports.
+- **A team member** who wants to publish one reviewed decision without disclosing the private notes that led to it.
+- **An agent developer** who needs a bounded context response, deterministic references and explicit client permissions.
+- **A self-hosting operator** who needs recoverable storage, measurable indexing cost and a way to disable external processing.
+
+## Memory lifecycle
+
+| Action | Planned behavior |
+|---|---|
+| Capture and organize | Store a note with project, source and author. Offer suggestions for tags, duplicates and contradictions. A human resolves consequential merges. |
+| Recall | Combine literal identifier lookup, full-text search and optional semantic retrieval. Include the source revision and whether semantic search was available. |
+| Correct and inspect | Append a dated update or replace a claim with an effective interval. Distinguish when a fact applied from when the system learned it. |
+| Share and withdraw | Preview the version moving into team scope. Keep its stable ID and author. Re-evaluate recipients, history and derived summaries after an audience change. |
+| Act and review | Track commitments, resolve due items and read project digests. Opt in to time-zone-aware reminders. |
+| Export and recover | Export authorized records with versioned metadata. Recover trashed items during the configured window and rehearse restoration on an isolated host. |
+
+## Personal and shared memory
+
+| Actor | Personal workspace | Shared workspace |
+|---|---|---|
+| Author | Read and manage own records | Read team records and manage own shared records |
+| Other team member | Own personal records only | Read approved shared revisions |
+| Team administrator | Own personal records only | Manage membership and shared records under the team policy |
+| Connected AI client | Limited by both its grant and the person’s permissions | Same rule, including on exports, graph traversal and prompt context |
+
+Private-by-default capture, a share preview, and a visible scope selector are product requirements. Database administrators and machines running a client are part of the trust model. A recipient may retain a downloaded copy after access is withdrawn. The proposed boundaries are detailed in the [privacy and access design](docs/access-and-lifecycle.md).
+
+## How the service will work
+
+A Java 21 / Spring Boot application will expose REST and MCP over a common authorization layer. PostgreSQL will hold memories, revisions and indexing jobs. Committing a memory also records the work needed to index it. Lexical retrieval can serve the committed text while an optional embedding worker catches up. Before emitting any hit, the service will recheck its revision and audience.
+
+| Surface | First use | Later work |
+|---|---|---|
+| MCP | Save and retrieve from two independently configured clients | History, projects, approved shared context and commitments |
+| REST and CLI | Exercise the same operations with reproducible fixtures | Import/export, diagnostics and job status |
+| Dashboard | Capture, search, inspect a citation, correct and restore | Sharing, audit views, connector previews and reminder settings |
+| Integrations | Select one source from pilot usage | Notes, browser, calendar, mail, mobile shortcuts and opt-in session hooks |
+| Deployment | Single-authority laptop or private server using Compose | Desktop packaging and a managed deployment profile after operator trials |
+
+### Example client interaction
+
+Illustrative MCP tool arguments for the proposed personal capture and search. Tool names and schemas will be versioned during the first implementation.
+
+```json
+{"name":"remember","arguments":{"project":"atlas","content":"ADR-17 selects Pub/Sub for retry delivery.","source":"adr/17","idempotency_key":"atlas-adr17-v1"}}
+```
+
+```json
+{"name":"recall","arguments":{"project":"atlas","query":"ADR-17","limit":3}}
+```
+
+An example hit would identify memory `m17`, revision `1`, source `adr/17` and retrieval mode `lexical`. A query without qualifying evidence returns an empty list. Opening a citation requires authorization even when the ID is known.
+
+## How to evaluate the project today
+
+1. Choose ten redacted questions from real work. Include an exact identifier, an outdated decision and a question with no answer.
+2. Try them against the reference product. Record the expected source and where a wrong answer costs time.
+3. Review the proposed acceptance tests against those failures. Implementation is justified when an unmet need recurs or independent deployment is itself a requirement.
+4. Start with the smallest implementation ticket in the [delivery plan](docs/delivery.md). The repository currently has no application build or install command.
+
+## Roadmap
+
+| Gate | Demonstration required for release |
+|---|---|
+| A · Personal memory | Two clients can save, cite and correct a decision. Retry, wrong-project access, model outage and restore tests pass. |
+| B · Retrieval quality | A held-out English/German corpus shows whether hybrid retrieval improves on the lexical baseline and preserves exact identifiers. |
+| C · Team use | Shared history, exports, graph edges and caches pass an audience-isolation matrix across membership changes. |
+| D · Integrations | One opt-in source passes replay, redaction and revocation tests before its contract is reused for another adapter. |
+
+## Documentation
+
+| If you want to… | Read |
+|---|---|
+| Compare reference features, priorities and proposed additions | [Scope and parity](docs/scope.md) |
+| Understand the domain and the REST/MCP contract | [Behavioral specification](docs/spec.md) and [implementation blueprint](docs/blueprint.md) |
+| Understand the technology choices and alternatives | [Architecture decisions](docs/adr/README.md) and [research notes](docs/research.md) |
+| Review permissions, retention and trust assumptions | [Access and data lifecycle](docs/access-and-lifecycle.md) |
+| Plan the dashboard, integrations and client onboarding | [Client and integration design](docs/clients.md) |
+| Size, operate, upgrade and recover an installation | [Operations and capacity](docs/operations.md) |
+| Plan implementation tickets and judge release readiness | [Delivery and evaluation](docs/delivery.md) and [work breakdown](docs/work-packages.md) |
+| Resolve owner decisions and review third-party rights | [Owner questions](docs/questions.md) and [provenance](docs/provenance.md) |
+
+## Reference and licensing
+
+Rahil Pirani’s Second Brain is the functional reference. Recall Ledger’s documents are independently written. Its public planning repository has no outgoing open-source license selected. Any future reuse of upstream code or assets needs an inventory of the exact material and applicable terms. [Reference project](https://github.com/rahilp/second-brain-cloudflare) · [Reuse policy](docs/provenance.md)
