@@ -79,6 +79,10 @@ An example hit would identify memory `m17`, revision `1`, source `adr/17` and re
 3. Review the proposed acceptance tests against those failures. Implementation is justified when an unmet need recurs or independent deployment is itself a requirement.
 4. Start with the smallest implementation ticket in the [delivery plan](docs/delivery.md). The repository currently has no application build or install command.
 
+## Free-tier pilot
+
+Start on an existing laptop with lexical search and zero paid API calls. An optional hosted profile pairs a sleeping Render web service with Neon PostgreSQL. Both profiles are proposed for the first runnable release. [Deployment runbook](docs/free-tier-deployment.md) · [Release test plan](docs/free-tier-tests.md)
+
 ## Roadmap
 
 | Gate | Demonstration required for release |
