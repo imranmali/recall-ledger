@@ -48,6 +48,14 @@ The standard-library tests exercise persistence, concurrent retry and scope. Wit
 
 If you already have a database from the initial pilot, start the writable client once to migrate it before starting read-only clients.
 
+To copy current records into another project, save an `export_memories` JSON result and run:
+
+```bash
+python3 recall_ledger.py --project imported --import-page export.json
+```
+
+Import uses new local IDs and applies one page atomically. Replaying a page returns the same receipts. A changed payload for an already imported source revision is rejected. Use a SQLite snapshot to preserve exact IDs and full history.
+
 For a **complete local backup**, use SQLite's snapshot path. The destination must be a new file in an existing directory.
 
 ```bash

@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -188,32 +189,67 @@ class Ledger:
         check_day(effective_on)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                """SELECT m.id, m.captured_at, initial.content, initial.effective_on, m.source, m.trashed
-                   FROM memories AS m JOIN memory_revisions AS initial
-                   ON initial.memory_id = m.id AND initial.revision = 1
-                   WHERE m.principal = ? AND m.project = ? AND m.request_key = ?""",
-                (self.principal, self.project, idempotency_key),
-            ).fetchone()
-            if row is not None:
-                if row["trashed"]:
-                    raise ToolError("That capture key is reserved by a trashed memory.")
-                if (row["content"], row["source"], row["effective_on"]) != (content, source, effective_on):
-                    raise ToolError("That idempotency key already belongs to a different capture.")
-                memory_id, captured_at = row["id"], row["captured_at"]
-            else:
-                memory_id = str(uuid4())
-                captured_at = datetime.now(timezone.utc).isoformat()
-                db.execute(
-                    """INSERT INTO memories
-                       (id, principal, project, content, source, searchable, captured_at, request_key)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (memory_id, self.principal, self.project, content, source,
-                     f"{content}\n{source}".casefold(), captured_at, idempotency_key),
-                )
-                self.record_revision(db, memory_id, 1, content, captured_at, "remember", effective_on)
+            return self.capture(db, content, source, idempotency_key, effective_on)
+
+    def capture(self, db, content, source, idempotency_key, effective_on):
+        row = db.execute(
+            """SELECT m.id, m.captured_at, initial.content, initial.effective_on, m.source, m.trashed
+               FROM memories AS m JOIN memory_revisions AS initial
+               ON initial.memory_id = m.id AND initial.revision = 1
+               WHERE m.principal = ? AND m.project = ? AND m.request_key = ?""",
+            (self.principal, self.project, idempotency_key),
+        ).fetchone()
+        if row is not None:
+            if row["trashed"]:
+                raise ToolError("That capture key is reserved by a trashed memory.")
+            if (row["content"], row["source"], row["effective_on"]) != (content, source, effective_on):
+                raise ToolError("That idempotency key already belongs to a different capture.")
+            memory_id, captured_at = row["id"], row["captured_at"]
+        else:
+            memory_id = str(uuid4())
+            captured_at = datetime.now(timezone.utc).isoformat()
+            db.execute(
+                """INSERT INTO memories
+                   (id, principal, project, content, source, searchable, captured_at, request_key)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (memory_id, self.principal, self.project, content, source,
+                 f"{content}\n{source}".casefold(), captured_at, idempotency_key),
+            )
+            self.record_revision(db, memory_id, 1, content, captured_at, "remember", effective_on)
         return {"id": memory_id, "revision": 1, "project": self.project,
                 "source": source, "captured_at": captured_at}
+
+    def import_page(self, source_file):
+        self.require_write()
+        with source_file.open("rb") as stream:
+            raw = stream.read(256 * 1024 + 1)
+        if len(raw) > 256 * 1024:
+            raise ToolError("Import one export page at a time (256 KiB maximum).")
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or type(payload.get("format_version")) is not int
+                or payload["format_version"] != 1
+                or not isinstance(payload.get("memories"), list)
+                or len(payload["memories"]) > PAGE["maximum"]):
+            raise ToolError("Expected a version 1 export page.")
+
+        captures = []
+        for record in payload["memories"]:
+            if (not isinstance(record, dict) or not isinstance(record.get("id"), str)
+                    or not 1 <= len(record["id"]) <= ID["maxLength"]
+                    or type(record.get("revision")) is not int
+                    or not 1 <= record["revision"] <= REVISION["maximum"]):
+                raise ToolError("Every imported record requires an ID and revision.")
+            identity = json.dumps([record["id"], record["revision"]]).encode()
+            arguments = {"content": record.get("content"), "source": record.get("source"),
+                         "idempotency_key": "import:" + hashlib.sha256(identity).hexdigest()}
+            validate("remember", arguments)
+            captures.append(arguments)
+
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            receipts = [self.capture(db, effective_on=None, **capture) for capture in captures]
+        return {"project": self.project, "receipts": receipts}
+
 
     def recall(self, query, limit=5, as_of=None):
         check_day(as_of)
@@ -480,6 +516,7 @@ def main():
     parser.add_argument("--project", default="personal")
     parser.add_argument("--read-only", action="store_true")
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--import-page", type=Path, help="Import one JSON export page into the configured project")
     action.add_argument("--dashboard", type=int, metavar="PORT",
                         help="Serve the local dashboard. Use 0 for an available port.")
     action.add_argument("--call", nargs=2, metavar=("TOOL", "JSON"),
@@ -500,6 +537,13 @@ def main():
         ledger = Ledger(args.db.expanduser().resolve(), args.principal, args.project, args.read_only)
     except (OSError, sqlite3.Error):
         parser.exit(1, "Recall Ledger could not open or initialize storage.\n")
+    if args.import_page is not None:
+        try:
+            print(json.dumps(ledger.import_page(args.import_page.expanduser())))
+        except (ValueError, RecursionError, OSError, sqlite3.Error) as error:
+            message = str(error) if isinstance(error, ToolError) else "Invalid export or unavailable storage."
+            parser.exit(1, message + "\n")
+        return
     if args.dashboard is not None:
         if not 0 <= args.dashboard <= 65535:
             parser.error("Use a dashboard port from 0 to 65535.")

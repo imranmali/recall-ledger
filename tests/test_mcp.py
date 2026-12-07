@@ -193,6 +193,32 @@ class RecallIntegrationTest(unittest.TestCase):
         with self.client("reader", "--read-only") as reader:
             self.assertEqual(self.call(reader, "get", {"id": saved["id"]})["content"], CAPTURE["content"])
 
+    def test_import_page_is_replayable_and_atomic(self):
+        with self.client("writer") as writer:
+            original = self.call(writer, "remember", CAPTURE)
+            export = self.call(writer, "export_memories", {})
+        page = self.db.with_name("export.json")
+        page.write_text(json.dumps(export), encoding="utf-8")
+        command = [*self.command("--project", "imported"), "--import-page", str(page)]
+
+        def run_import(check=True):
+            return subprocess.run(command, check=check, capture_output=True, text=True, timeout=10)
+
+        imported = json.loads(run_import().stdout)
+        self.assertEqual(json.loads(run_import().stdout), imported)
+        receipt, = imported["receipts"]
+        self.assertNotEqual(receipt["id"], original["id"])
+
+        existing, = export["memories"]
+        novel = dict(existing, id="novel", content="Uncommitted record.")
+        conflicting = dict(existing, content="Changed during replay.")
+        page.write_text(json.dumps(dict(export, memories=[novel, conflicting])), encoding="utf-8")
+        self.assertNotEqual(run_import(check=False).returncode, 0)
+        with self.client("reader", "--project", "imported", "--read-only") as reader:
+            records = self.call(reader, "list_recent", {})["memories"]
+            self.assertEqual([(r["id"], r["content"]) for r in records],
+                             [(receipt["id"], CAPTURE["content"])])
+
     @unittest.skipUnless(importlib.util.find_spec("mcp"), "optional official MCP SDK unavailable")
     def test_independent_official_sdk_reader(self):
         from mcp import ClientSession, StdioServerParameters
