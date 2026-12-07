@@ -1,6 +1,6 @@
 # Free-tier test and release plan
 
-**Status:** release criteria for the planned Compose and hosted profiles. The local SQLite pilot passed three integration tests for persistence and scope, concurrent capture retries, and recall through an independent MCP SDK client. Hosted smoke, historical correction, backup and migration tests remain pending. Run destructive and quota-failure cases locally with synthetic fixtures. Use a small hosted smoke test to confirm provider-specific behavior. Capture the release SHA, image digest, client versions, configuration profile and date for every run.
+**Status:** release criteria for the planned Compose and hosted profiles. The local SQLite pilot passed seven integration tests covering two MCP client implementations, persistence, scoped access, concurrent retries, revision and trash history, paged export, migration and backup recovery. Hosted smoke and effective-date recall tests remain pending. Run destructive and quota-failure cases locally with synthetic fixtures. Use a small hosted smoke test to confirm provider-specific behavior. Capture the release SHA, image digest, client versions, configuration profile and date for every run.
 
 ## Fixture and sequence
 

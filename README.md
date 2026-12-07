@@ -29,13 +29,32 @@ For a second client that accepts an `mcpServers` JSON configuration, add this en
 
 In client A, call `remember` with `content`, `source` and an `idempotency_key` such as `atlas-adr17-v1`. Reuse the key if the same capture times out. In client B, call `recall` with `query: "ADR-17"`. Compare the ID, revision and source in both results. `recall` accepts a limit from 1 to 10 and returns an empty list when nothing matches. Search matches all query terms as case-insensitive substrings and prioritizes a contiguous phrase match. Keep the database on a local disk.
 
-The OS account and client launch configuration define the trust boundary. Principal and project settings scope tool results, while programs with access to the database file can read it directly or launch the server with different settings. This pilot is for trusted clients on a single machine. Remote authentication, history edits, semantic retrieval, and team access are future milestones.
+The OS account and client launch configuration define the trust boundary. Principal and project settings scope tool results, while programs with access to the database file can read it directly or launch the server with different settings. This pilot is for trusted clients on a single machine. Remote authentication, effective-date queries, semantic retrieval, and team access are future milestones.
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
 The standard-library tests exercise persistence, concurrent retry and scope. With the optional official `mcp` Python SDK installed, the suite also verifies a capture from a JSON-RPC client can be recalled by an independent SDK client. This check was run with SDK 1.29.0.
+
+## Edit, recover and export memories
+
+| MCP tool | How to use it |
+|---|---|
+| `get`, `history` | Read a memory by ID, fetch an earlier revision, or page through revision history with `before_revision`. |
+| `update`, `append` | Send the ID, current `expected_revision` and new text. A stale revision must be read again before retrying. |
+| `forget`, `restore` | Send the ID and current `expected_revision`. Use `list_recent` with `trashed: true` from a writable client to find the ID and revision to restore. |
+| `list_recent`, `export_memories` | Page through the current project using the returned `next_before_id` as `before_id`. The export is JSON containing live records at their current revisions. |
+
+If you already have a database from the initial pilot, start the writable client once to migrate it before starting read-only clients.
+
+For a **complete local backup**, use SQLite's snapshot path. The destination must be a new file in an existing directory.
+
+```bash
+python3 recall_ledger.py --db /absolute/path/to/memory.sqlite3 --backup-to /absolute/path/to/backup.sqlite3
+```
+
+Open the snapshot using a separate client configuration with `--db /absolute/path/to/backup.sqlite3 --read-only`, then compare a known ID and its history. A snapshot holds every project, prior revision and trashed record present at backup time. Protect it like the original database. Restoring an older snapshot rolls back subsequent changes, including trash actions.
 
 ## Planned product
 

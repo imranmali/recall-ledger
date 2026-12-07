@@ -1,9 +1,10 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import importlib.util
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -60,8 +61,7 @@ class RecallIntegrationTest(unittest.TestCase):
 
     def test_persistent_capture_and_scope(self):
         with self.client("writer", "--project", "atlas") as writer:
-            self.assertEqual([tool["name"] for tool in writer("tools/list")["result"]["tools"]],
-                             ["remember", "recall"])
+            self.assertIn("remember", [tool["name"] for tool in writer("tools/list")["result"]["tools"]])
             saved = self.call(writer, "remember", CAPTURE)
             self.assertEqual(self.call(writer, "remember", CAPTURE), saved)
             self.call(writer, "remember", dict(CAPTURE, content="another note"), fails=True)
@@ -84,6 +84,85 @@ class RecallIntegrationTest(unittest.TestCase):
                                         [first, second]))
             self.assertEqual(results[0], results[1])
             self.assertEqual(len(self.call(second, "recall", {"query": "Pub/Sub"})["matches"]), 1)
+
+    def test_revision_and_trash_lifecycle(self):
+        with self.client("writer") as writer, self.client("reader", "--read-only") as reader:
+            saved = self.call(writer, "remember", CAPTURE)
+            target = {"id": saved["id"]}
+            self.call(writer, "update", dict(target, expected_revision=1, content="ADR-18 supersedes ADR-17."))
+            self.call(writer, "append", dict(target, expected_revision=1, content="stale"), fails=True)
+            self.call(writer, "append", dict(target, expected_revision=2, content="Keep the original queue for drains."))
+            self.assertEqual(self.call(writer, "remember", CAPTURE), saved)
+            latest, = self.call(reader, "recall", {"query": "drains"})["matches"]
+            self.assertEqual(latest["revision"], 3)
+            original = self.call(reader, "get", dict(target, revision=1))
+            self.assertEqual(original["content"], CAPTURE["content"])
+            page = self.call(reader, "history", dict(target, limit=1))
+            self.assertEqual(page["next_before_revision"], 3)
+            rest = self.call(reader, "history", dict(target, before_revision=3))["revisions"]
+            self.assertEqual([row["revision"] for row in rest], [2, 1])
+
+            self.call(reader, "forget", dict(target, expected_revision=3), fails=True)
+            self.call(writer, "forget", dict(target, expected_revision=3))
+            self.assertEqual(self.call(reader, "recall", {"query": "ADR-18"})["matches"], [])
+            self.assertEqual(self.call(reader, "export_memories", {})["memories"], [])
+            self.call(reader, "get", dict(target, revision=1), fails=True)
+            self.call(reader, "history", target, fails=True)
+            self.call(reader, "list_recent", {"trashed": True}, fails=True)
+            trash, = self.call(writer, "list_recent", {"trashed": True})["memories"]
+            self.assertEqual(trash["revision"], 4)
+            self.assertNotIn("content", trash)
+            self.call(writer, "restore", dict(target, expected_revision=3), fails=True)
+            self.call(writer, "restore", dict(target, expected_revision=4))
+            self.assertEqual(self.call(reader, "get", target)["revision"], 5)
+
+    def test_paged_export_and_scope(self):
+        with self.client("writer") as writer:
+            first = self.call(writer, "remember", CAPTURE)
+            self.call(writer, "remember", dict(CAPTURE, idempotency_key="second"))
+            first_page = self.call(writer, "export_memories", {"limit": 1})
+            second_page = self.call(writer, "export_memories",
+                                    {"before_id": first_page["next_before_id"], "limit": 1})
+            self.assertEqual(first_page["format_version"], 1)
+            self.assertEqual(second_page["memories"][0]["id"], first["id"])
+            self.assertIsNone(second_page["next_before_id"])
+        with self.client("unrelated", "--project", "elsewhere") as other:
+            self.assertEqual(self.call(other, "export_memories", {})["memories"], [])
+            self.call(other, "get", {"id": first["id"]}, fails=True)
+            self.call(other, "forget", {"id": first["id"], "expected_revision": 1}, fails=True)
+            self.call(other, "export_memories", {"before_id": first["id"]}, fails=True)
+
+    def test_upgrade_preserves_existing_memories(self):
+        from recall_ledger import SCHEMA
+
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute(SCHEMA)
+            db.execute("INSERT INTO memories VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (
+                "existing-id", "local", "personal", CAPTURE["content"], CAPTURE["source"],
+                CAPTURE["content"].casefold(), "2026-01-01T12:00:00+00:00", CAPTURE["idempotency_key"],
+            ))
+        for name in ("migration", "restart"):
+            with self.client(name) as writer:
+                self.assertEqual(self.call(writer, "remember", CAPTURE)["id"], "existing-id")
+                history = self.call(writer, "history", {"id": "existing-id"})["revisions"]
+                self.assertEqual([(row["revision"], row["operation"]) for row in history], [(1, "remember")])
+
+    def test_backup_restores_revisions_without_overwriting(self):
+        with self.client("writer") as writer:
+            saved = self.call(writer, "remember", CAPTURE)
+            self.call(writer, "append", {"id": saved["id"], "expected_revision": 1,
+                                         "content": "Keep the old queue for drains."})
+            backup = self.db.with_name("backup.sqlite3")
+            command = [*self.command(), "--backup-to", str(backup)]
+            subprocess.run(command, check=True, capture_output=True, timeout=10)
+            before = backup.read_bytes()
+            self.assertNotEqual(subprocess.run(command, capture_output=True, timeout=10).returncode, 0)
+            self.assertEqual(backup.read_bytes(), before)
+            self.call(writer, "forget", {"id": saved["id"], "expected_revision": 2})
+        self.db = backup
+        with self.client("restored", "--read-only") as reader:
+            revisions = self.call(reader, "history", {"id": saved["id"]})["revisions"]
+            self.assertEqual([row["revision"] for row in revisions], [2, 1])
 
     @unittest.skipUnless(importlib.util.find_spec("mcp"), "optional official MCP SDK unavailable")
     def test_independent_official_sdk_reader(self):

@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS memories (
     request_key TEXT NOT NULL,
     UNIQUE (principal, project, request_key)
 );
-CREATE INDEX IF NOT EXISTS memory_scope ON memories (principal, project);
 """
 TOOLS = [
     {
@@ -58,6 +57,47 @@ TOOLS = [
 ]
 
 
+ID = {"type": "string", "minLength": 1, "maxLength": 36}
+REVISION = {"type": "integer", "minimum": 1, "maximum": 2147483647}
+BODY = TOOLS[0]["inputSchema"]["properties"]["content"]
+PAGE = {"type": "integer", "minimum": 1, "maximum": 10, "default": 5}
+
+
+def tool_schema(name, description, required, optional=None, read_only=False):
+    return {
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "type": "object",
+            "properties": {**required, **(optional or {})},
+            "required": list(required),
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": read_only},
+    }
+
+
+TARGET = {"id": ID, "expected_revision": REVISION}
+TOOLS += [
+    tool_schema("get", "Read a live memory or one historical revision.",
+                {"id": ID}, {"revision": REVISION}, read_only=True),
+    tool_schema("update", "Replace a live memory's text if the expected revision matches.",
+                {**TARGET, "content": BODY}),
+    tool_schema("append", "Append text to a live memory if the expected revision matches.",
+                {**TARGET, "content": BODY}),
+    tool_schema("history", "List older revisions of a live memory, newest first.",
+                {"id": ID}, {"before_revision": REVISION, "limit": PAGE}, read_only=True),
+    tool_schema("forget", "Move a live memory into the trash.", TARGET),
+    tool_schema("restore", "Restore a trashed memory.", TARGET),
+    tool_schema("list_recent", "List recently captured memories or inspect trash.",
+                {}, {"before_id": ID, "limit": PAGE, "trashed": {"type": "boolean"}},
+                read_only=True),
+    tool_schema("export_memories", "Export a page of live current records in JSON. Use history for older revisions.",
+                {}, {"before_id": ID, "limit": PAGE}, read_only=True),
+]
+TOOL_NAMES = {tool["name"] for tool in TOOLS}
+
+
 class ToolError(ValueError):
     """An actionable error safe to return to the client."""
 
@@ -75,6 +115,9 @@ def validate(name, arguments):
         if field["type"] == "integer":
             if type(value) is not int or not field["minimum"] <= value <= field["maximum"]:
                 raise ToolError(f"Invalid argument: {key}.")
+        elif field["type"] == "boolean":
+            if type(value) is not bool:
+                raise ToolError(f"Invalid argument: {key}.")
         elif (not isinstance(value, str) or not value.strip() or "\0" in value
               or len(value) > field["maxLength"]
               or re.search(r"[\ud800-\udfff]", value)):
@@ -89,26 +132,52 @@ class Ledger:
         self.path = path
         if not read_only:
             path.parent.mkdir(parents=True, exist_ok=True)
-            with closing(self.connect()) as db:
-                db.executescript(SCHEMA)
+            with closing(self.connect()) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if version == 0:
+                    db.execute(SCHEMA)
+                    db.execute("ALTER TABLE memories ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
+                    db.execute("ALTER TABLE memories ADD COLUMN trashed INTEGER NOT NULL DEFAULT 0")
+                    db.execute("""CREATE TABLE memory_revisions (
+                        memory_id TEXT NOT NULL REFERENCES memories(id),
+                        revision INTEGER NOT NULL,
+                        content TEXT NOT NULL,
+                        recorded_at TEXT NOT NULL,
+                        operation TEXT NOT NULL,
+                        PRIMARY KEY (memory_id, revision)
+                    )""")
+                    db.execute("""INSERT INTO memory_revisions
+                                  SELECT id, 1, content, captured_at, 'remember' FROM memories""")
+                    db.execute("""CREATE INDEX IF NOT EXISTS memory_scope
+                                  ON memories (principal, project)""")
+                    db.execute("""CREATE INDEX IF NOT EXISTS memory_recent
+                                  ON memories (principal, project, trashed, captured_at, id)""")
+                    db.execute("PRAGMA user_version = 1")
+                elif version != 1:
+                    raise sqlite3.DatabaseError("Unsupported database schema.")
 
     def connect(self):
         mode = "ro" if self.read_only else "rwc"
         db = sqlite3.connect(f"{self.path.as_uri()}?mode={mode}", uri=True, timeout=5)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
         return db
 
     def remember(self, content, source, idempotency_key):
-        if self.read_only:
-            raise ToolError("This client has read-only access.")
+        self.require_write()
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                """SELECT id, captured_at, content, source FROM memories
-                   WHERE principal = ? AND project = ? AND request_key = ?""",
+                """SELECT m.id, m.captured_at, initial.content, m.source, m.trashed
+                   FROM memories AS m JOIN memory_revisions AS initial
+                   ON initial.memory_id = m.id AND initial.revision = 1
+                   WHERE m.principal = ? AND m.project = ? AND m.request_key = ?""",
                 (self.principal, self.project, idempotency_key),
             ).fetchone()
             if row is not None:
+                if row["trashed"]:
+                    raise ToolError("That capture key is reserved by a trashed memory.")
                 if (row["content"], row["source"]) != (content, source):
                     raise ToolError("That idempotency key already belongs to a different capture.")
                 memory_id, captured_at = row["id"], row["captured_at"]
@@ -116,10 +185,13 @@ class Ledger:
                 memory_id = str(uuid4())
                 captured_at = datetime.now(timezone.utc).isoformat()
                 db.execute(
-                    "INSERT INTO memories VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    """INSERT INTO memories
+                       (id, principal, project, content, source, searchable, captured_at, request_key)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (memory_id, self.principal, self.project, content, source,
                      f"{content}\n{source}".casefold(), captured_at, idempotency_key),
                 )
+                self.record_revision(db, memory_id, 1, content, captured_at, "remember")
         return {"id": memory_id, "revision": 1, "project": self.project,
                 "source": source, "captured_at": captured_at}
 
@@ -131,14 +203,124 @@ class Ledger:
         conditions = " AND ".join("instr(searchable, ?) > 0" for _ in terms)
         with closing(self.connect()) as db:
             rows = db.execute(
-                f"""SELECT id, content, source, captured_at FROM memories
-                    WHERE principal = ? AND project = ? AND {conditions}
+                f"""SELECT id, content, source, captured_at, revision FROM memories
+                    WHERE principal = ? AND project = ? AND trashed = 0 AND {conditions}
                     ORDER BY (instr(searchable, ?) > 0) DESC, captured_at DESC, id
                     LIMIT ?""",
                 (self.principal, self.project, *terms, normalized, limit),
             ).fetchall()
         return {"project": self.project, "mode": "lexical",
-                "matches": [dict(row, revision=1) for row in rows]}
+                "matches": [dict(row) for row in rows]}
+
+
+    def require_write(self):
+        if self.read_only:
+            raise ToolError("This client has read-only access.")
+
+    def target(self, db, memory_id, trashed=False):
+        row = db.execute(
+            """SELECT id, content, source, captured_at, revision, trashed FROM memories
+               WHERE id = ? AND principal = ? AND project = ? AND trashed = ?""",
+            (memory_id, self.principal, self.project, trashed),
+        ).fetchone()
+        if row is None:
+            raise ToolError("Memory not found.")
+        return row
+
+    @staticmethod
+    def record_revision(db, memory_id, revision, content, recorded_at, operation):
+        db.execute("INSERT INTO memory_revisions VALUES (?, ?, ?, ?, ?)",
+                   (memory_id, revision, content, recorded_at, operation))
+
+    def change(self, operation, memory_id, expected_revision, content=None):
+        self.require_write()
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.target(db, memory_id, trashed=operation == "restore")
+            if row["revision"] != expected_revision:
+                raise ToolError("Revision changed. Read the current revision before retrying.")
+            if operation == "append":
+                content = f"{row['content']}\n{content}"
+            if content is None:
+                content = row["content"]
+            if len(content) > BODY["maxLength"]:
+                raise ToolError("The resulting memory exceeds 4,000 characters.")
+            revision = row["revision"] + 1
+            trashed = operation == "forget"
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute(
+                """UPDATE memories SET content = ?, searchable = ?, revision = ?, trashed = ?
+                   WHERE id = ?""",
+                (content, f"{content}\n{row['source']}".casefold(), revision, trashed, memory_id),
+            )
+            self.record_revision(db, memory_id, revision, content, now, operation)
+        return {"id": memory_id, "project": self.project, "revision": revision, "trashed": trashed}
+
+    def update(self, id, expected_revision, content):
+        return self.change("update", id, expected_revision, content)
+
+    def append(self, id, expected_revision, content):
+        return self.change("append", id, expected_revision, content)
+
+    def forget(self, id, expected_revision):
+        return self.change("forget", id, expected_revision)
+
+    def restore(self, id, expected_revision):
+        return self.change("restore", id, expected_revision)
+
+    def get(self, id, revision=None):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            row = self.target(db, id)
+            result = dict(row)
+            result.pop("trashed")
+            if revision is not None:
+                historical = db.execute(
+                    "SELECT revision, content, recorded_at, operation FROM memory_revisions "
+                    "WHERE memory_id = ? AND revision = ?", (id, revision),
+                ).fetchone()
+                if historical is None:
+                    raise ToolError("Revision not found.")
+                result.update(dict(historical))
+        return result
+
+    def history(self, id, before_revision=None, limit=5):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            current = self.target(db, id)
+            rows = db.execute(
+                """SELECT revision, content, recorded_at, operation FROM memory_revisions
+                   WHERE memory_id = ? AND revision < ? ORDER BY revision DESC LIMIT ?""",
+                (id, before_revision if before_revision is not None else current["revision"] + 1, limit + 1),
+            ).fetchall()
+        return {"id": id, "revisions": [dict(row) for row in rows[:limit]],
+                "next_before_revision": rows[limit - 1]["revision"] if len(rows) > limit else None}
+
+    def list_recent(self, before_id=None, limit=5, trashed=False):
+        if trashed:
+            self.require_write()
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            boundary = self.target(db, before_id, trashed) if before_id else None
+            cursor = (boundary["captured_at"], boundary["id"]) if boundary else None
+            rows = db.execute(
+                """SELECT id, content, source, captured_at, revision FROM memories
+                   WHERE principal = ? AND project = ? AND trashed = ?
+                   AND (? IS NULL OR (captured_at, id) < (?, ?))
+                   ORDER BY captured_at DESC, id DESC LIMIT ?""",
+                (self.principal, self.project, trashed, before_id,
+                 *(cursor or (None, None)), limit + 1),
+            ).fetchall()
+        memories = [dict(row) for row in rows[:limit]]
+        if trashed:
+            for memory in memories:
+                memory.pop("content")
+                memory.pop("source")
+        return {"project": self.project, "memories": memories,
+                "next_before_id": rows[limit - 1]["id"] if len(rows) > limit else None}
+
+    def export_memories(self, before_id=None, limit=5):
+        return {"format_version": 1, **self.list_recent(before_id=before_id, limit=limit)}
 
 
 def result_payload(value, error=False):
@@ -166,7 +348,7 @@ class Protocol:
             return {"result": {
                 "protocolVersion": version if version in VERSIONS else VERSIONS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "recall-ledger", "version": "0.1.0"},
+                "serverInfo": {"name": "recall-ledger", "version": "0.2.0"},
             }}
         if method == "ping":
             return {"result": {}}
@@ -177,12 +359,12 @@ class Protocol:
         if method != "tools/call":
             return rpc_error(-32601, "Method not found.")
         name = params.get("name")
-        if name not in ("remember", "recall"):
+        if not isinstance(name, str) or name not in TOOL_NAMES:
             return rpc_error(-32602, "Unknown tool.")
         arguments = params.get("arguments", {})
         try:
             validate(name, arguments)
-            operation = self.ledger.remember if name == "remember" else self.ledger.recall
+            operation = getattr(self.ledger, name)
             return {"result": result_payload(operation(**arguments))}
         except ToolError as error:
             return {"result": result_payload({"error": str(error)}, error=True)}
@@ -224,17 +406,39 @@ def serve(ledger):
             print(json.dumps(dict(response, jsonrpc="2.0")), flush=True)
 
 
+def backup_database(source, destination):
+    """Write a consistent snapshot to a new file without changing the source."""
+    source = source.expanduser().resolve()
+    destination = destination.expanduser().absolute()
+    with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=5)) as original:
+        descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(descriptor)
+        try:
+            with closing(sqlite3.connect(destination)) as snapshot:
+                original.backup(snapshot)
+        except BaseException:
+            destination.unlink()
+            raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=Path.home() / ".recall-ledger" / "memory.sqlite3")
     parser.add_argument("--principal", default="local")
     parser.add_argument("--project", default="personal")
     parser.add_argument("--read-only", action="store_true")
+    parser.add_argument("--backup-to", type=Path, help="Copy the entire local database to a new file and exit")
     args = parser.parse_args()
     for value in (args.principal, args.project):
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", value):
             parser.error("Use lowercase letters, digits, hyphens or underscores for scope names.")
     os.umask(0o077)
+    if args.backup_to is not None:
+        try:
+            backup_database(args.db, args.backup_to)
+        except (OSError, sqlite3.Error):
+            parser.exit(1, "Backup failed. Check the source database and use a new destination file.\n")
+        return
     try:
         ledger = Ledger(args.db.expanduser().resolve(), args.principal, args.project, args.read_only)
     except (OSError, sqlite3.Error):
