@@ -1,6 +1,6 @@
 # Free-tier deployment plan
 
-**Status:** design for the first runnable personal release. The repository currently contains documentation. Provision after a tagged image, migrations, authentication configuration and export tooling exist. The goal is a pilot with zero provider charges. Use synthetic records until recovery and access tests pass.
+**Status:** the [SQLite stdio pilot](../README.md#use-it-with-two-mcp-clients) runs locally today. The Compose and hosted profiles below remain planned. Provision those profiles after a tagged image, migrations, authentication configuration and export tooling exist. The goal is a pilot with zero provider charges. Use synthetic records until recovery and access tests pass.
 
 | Profile | Choose it when | Trade-off |
 |---|---|---|

@@ -1,8 +1,43 @@
 # Recall Ledger
 
-Recall Ledger is a planned self-hosted memory service for developers and small teams who use more than one AI assistant. Its unit of memory is a **citable revision**. A client can ask which decision applies today, what applied last month, and which source supports either answer.
+Recall Ledger saves project notes locally and lets MCP clients retrieve them with a stable memory ID, source and capture timestamp.
 
-**Project status · Design and specifications.** This public repository contains the product plan, architecture decisions and release criteria. The first delivery is an authenticated capture-and-recall workflow across two real clients. Installation instructions, supported-client claims and performance figures will follow successful tests. All capabilities described below are planned.
+**Available now · Local pilot.** Two stdio MCP clients can share a SQLite database on the same machine. Python 3.10+ and its standard library are enough. Capture and keyword recall require no hosting account, model, API key or network connection.
+
+## Use it with two MCP clients
+
+Clone this repository and use the absolute path to `recall_ledger.py` in both clients. Choose the same absolute database path, principal and project in each configuration. The directory is created on the first writable launch.
+
+```bash
+codex mcp add recall-ledger -- python3 /absolute/path/to/recall-ledger/recall_ledger.py --db /absolute/path/to/memory.sqlite3 --principal local --project atlas
+```
+
+For a second client that accepts an `mcpServers` JSON configuration, add this entry using that client's configuration file. Use `--read-only` if it only needs recall. Launch the writable client once before using the reader.
+
+```json
+{
+  "mcpServers": {
+    "recall-ledger": {
+      "command": "python3",
+      "args": ["/absolute/path/to/recall-ledger/recall_ledger.py",
+               "--db", "/absolute/path/to/memory.sqlite3",
+               "--principal", "local", "--project", "atlas", "--read-only"]
+    }
+  }
+}
+```
+
+In client A, call `remember` with `content`, `source` and an `idempotency_key` such as `atlas-adr17-v1`. Reuse the key if the same capture times out. In client B, call `recall` with `query: "ADR-17"`. Compare the ID, revision and source in both results. `recall` accepts a limit from 1 to 10 and returns an empty list when nothing matches. Search matches all query terms as case-insensitive substrings and prioritizes a contiguous phrase match. Keep the database on a local disk.
+
+The OS account and client launch configuration define the trust boundary. Principal and project settings scope tool results, while programs with access to the database file can read it directly or launch the server with different settings. This pilot is for trusted clients on a single machine. Remote authentication, history edits, semantic retrieval, and team access are future milestones.
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The standard-library tests exercise persistence, concurrent retry and scope. With the optional official `mcp` Python SDK installed, the suite also verifies a capture from a JSON-RPC client can be recalled by an independent SDK client. This check was run with SDK 1.29.0.
+
+## Planned product
 
 ## A decision across two tools
 
@@ -63,11 +98,11 @@ A Java 21 / Spring Boot application will expose REST and MCP over a common autho
 Illustrative MCP tool arguments for the proposed personal capture and search. Tool names and schemas will be versioned during the first implementation.
 
 ```json
-{"name":"remember","arguments":{"project":"atlas","content":"ADR-17 selects Pub/Sub for retry delivery.","source":"adr/17","idempotency_key":"atlas-adr17-v1"}}
+{"name":"remember","arguments":{"content":"ADR-17 selects Pub/Sub for retry delivery.","source":"adr/17","idempotency_key":"atlas-adr17-v1"}}
 ```
 
 ```json
-{"name":"recall","arguments":{"project":"atlas","query":"ADR-17","limit":3}}
+{"name":"recall","arguments":{"query":"ADR-17","limit":3}}
 ```
 
 An example hit would identify memory `m17`, revision `1`, source `adr/17` and retrieval mode `lexical`. A query without qualifying evidence returns an empty list. Opening a citation requires authorization even when the ID is known.
@@ -77,11 +112,11 @@ An example hit would identify memory `m17`, revision `1`, source `adr/17` and re
 1. Choose ten redacted questions from real work. Include an exact identifier, an outdated decision and a question with no answer.
 2. Try them against the reference product. Record the expected source and where a wrong answer costs time.
 3. Review the proposed acceptance tests against those failures. Implementation is justified when an unmet need recurs or independent deployment is itself a requirement.
-4. Start with the smallest implementation ticket in the [delivery plan](docs/delivery.md). The repository currently has no application build or install command.
+4. Try the local pilot above, then compare its results with the next milestones in the [delivery plan](docs/delivery.md).
 
 ## Free-tier pilot
 
-Start on an existing laptop with lexical search and zero paid API calls. An optional hosted profile pairs a sleeping Render web service with Neon PostgreSQL. Both profiles are proposed for the first runnable release. [Deployment runbook](docs/free-tier-deployment.md) · [Release test plan](docs/free-tier-tests.md)
+Start on an existing laptop with lexical search and zero paid API calls. An optional hosted profile pairs a sleeping Render web service with Neon PostgreSQL. The SQLite stdio pilot runs locally today. The Compose and hosted profiles remain planned. [Deployment runbook](docs/free-tier-deployment.md) · [Release test plan](docs/free-tier-tests.md)
 
 ## Roadmap
 
