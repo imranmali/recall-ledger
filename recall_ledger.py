@@ -35,6 +35,7 @@ TOOLS = [
                 "content": {"type": "string", "minLength": 1, "maxLength": 4000},
                 "source": {"type": "string", "minLength": 1, "maxLength": 256},
                 "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 128},
+                "effective_on": {"type": "string", "minLength": 10, "maxLength": 10},
             },
             "required": ["content", "source", "idempotency_key"],
             "additionalProperties": False,
@@ -48,6 +49,7 @@ TOOLS = [
             "properties": {
                 "query": {"type": "string", "minLength": 1, "maxLength": 256},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
+                "as_of": {"type": "string", "minLength": 10, "maxLength": 10},
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -59,6 +61,7 @@ TOOLS = [
 
 ID = {"type": "string", "minLength": 1, "maxLength": 36}
 REVISION = {"type": "integer", "minimum": 1, "maximum": 2147483647}
+DAY = TOOLS[0]["inputSchema"]["properties"]["effective_on"]
 BODY = TOOLS[0]["inputSchema"]["properties"]["content"]
 PAGE = {"type": "integer", "minimum": 1, "maximum": 10, "default": 5}
 
@@ -82,9 +85,9 @@ TOOLS += [
     tool_schema("get", "Read a live memory or one historical revision.",
                 {"id": ID}, {"revision": REVISION}, read_only=True),
     tool_schema("update", "Replace a live memory's text if the expected revision matches.",
-                {**TARGET, "content": BODY}),
+                {**TARGET, "content": BODY}, {"effective_on": DAY}),
     tool_schema("append", "Append text to a live memory if the expected revision matches.",
-                {**TARGET, "content": BODY}),
+                {**TARGET, "content": BODY}, {"effective_on": DAY}),
     tool_schema("history", "List older revisions of a live memory, newest first.",
                 {"id": ID}, {"before_revision": REVISION, "limit": PAGE}, read_only=True),
     tool_schema("forget", "Move a live memory into the trash.", TARGET),
@@ -124,6 +127,19 @@ def validate(name, arguments):
             raise ToolError(f"Invalid argument: {key}.")
 
 
+def check_day(value):
+    if value is None:
+        return
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ToolError("Use a UTC calendar date in YYYY-MM-DD format.")
+    try:
+        day = datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError as error:
+        raise ToolError("Invalid calendar date.") from error
+    if day > datetime.now(timezone.utc).date():
+        raise ToolError("Future dates are not supported.")
+
+
 class Ledger:
     def __init__(self, path, principal, project, read_only):
         self.principal = principal
@@ -154,7 +170,10 @@ class Ledger:
                     db.execute("""CREATE INDEX IF NOT EXISTS memory_recent
                                   ON memories (principal, project, trashed, captured_at, id)""")
                     db.execute("PRAGMA user_version = 1")
-                elif version != 1:
+                if version in (0, 1):
+                    db.execute("ALTER TABLE memory_revisions ADD COLUMN effective_on TEXT")
+                    db.execute("PRAGMA user_version = 2")
+                elif version != 2:
                     raise sqlite3.DatabaseError("Unsupported database schema.")
 
     def connect(self):
@@ -164,12 +183,13 @@ class Ledger:
         db.execute("PRAGMA foreign_keys = ON")
         return db
 
-    def remember(self, content, source, idempotency_key):
+    def remember(self, content, source, idempotency_key, effective_on=None):
         self.require_write()
+        check_day(effective_on)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                """SELECT m.id, m.captured_at, initial.content, m.source, m.trashed
+                """SELECT m.id, m.captured_at, initial.content, initial.effective_on, m.source, m.trashed
                    FROM memories AS m JOIN memory_revisions AS initial
                    ON initial.memory_id = m.id AND initial.revision = 1
                    WHERE m.principal = ? AND m.project = ? AND m.request_key = ?""",
@@ -178,7 +198,7 @@ class Ledger:
             if row is not None:
                 if row["trashed"]:
                     raise ToolError("That capture key is reserved by a trashed memory.")
-                if (row["content"], row["source"]) != (content, source):
+                if (row["content"], row["source"], row["effective_on"]) != (content, source, effective_on):
                     raise ToolError("That idempotency key already belongs to a different capture.")
                 memory_id, captured_at = row["id"], row["captured_at"]
             else:
@@ -191,27 +211,51 @@ class Ledger:
                     (memory_id, self.principal, self.project, content, source,
                      f"{content}\n{source}".casefold(), captured_at, idempotency_key),
                 )
-                self.record_revision(db, memory_id, 1, content, captured_at, "remember")
+                self.record_revision(db, memory_id, 1, content, captured_at, "remember", effective_on)
         return {"id": memory_id, "revision": 1, "project": self.project,
                 "source": source, "captured_at": captured_at}
 
-    def recall(self, query, limit=5):
+    def recall(self, query, limit=5, as_of=None):
+        check_day(as_of)
         normalized = query.strip().casefold()
         terms = list(dict.fromkeys(normalized.split()))
         if len(terms) > 16:
             raise ToolError("Use at most 16 search terms.")
-        conditions = " AND ".join("instr(searchable, ?) > 0" for _ in terms)
+        identifier = re.fullmatch(r"[a-z]+-[0-9]+", normalized)
+        conditions = (
+            "CASE WHEN instr(searchable, ?) > 0 THEN identifier_match(searchable) ELSE 0 END = 1" if identifier else
+            " AND ".join("instr(searchable, ?) > 0" for _ in terms)
+        )
+        bindings = (self.principal, self.project)
+        if as_of is None:
+            candidates = """SELECT id, content, source, captured_at, revision, searchable
+                            FROM memories WHERE principal = ? AND project = ? AND trashed = 0"""
+        else:
+            candidates = """SELECT m.id, r.content, m.source, m.captured_at, r.revision,
+                                   fold(r.content || char(10) || m.source) AS searchable
+                            FROM memories AS m JOIN memory_revisions AS r
+                              ON r.memory_id = m.id AND r.revision = (
+                                 SELECT MAX(previous.revision) FROM memory_revisions AS previous
+                                 WHERE previous.memory_id = m.id
+                                   AND coalesce(previous.effective_on, substr(previous.recorded_at, 1, 10)) <= ?
+                              )
+                            WHERE m.principal = ? AND m.project = ? AND m.trashed = 0
+                              AND r.operation <> 'forget'"""
+            bindings = (as_of, *bindings)
         with closing(self.connect()) as db:
+            db.create_function("fold", 1, str.casefold, deterministic=True)
+            if identifier:
+                pattern = re.compile(r"(?<![\w-])" + re.escape(normalized) + r"(?![\w-])")
+                db.create_function("identifier_match", 1, lambda body: bool(pattern.search(body)),
+                                   deterministic=True)
             rows = db.execute(
-                f"""SELECT id, content, source, captured_at, revision FROM memories
-                    WHERE principal = ? AND project = ? AND trashed = 0 AND {conditions}
+                f"""SELECT id, content, source, captured_at, revision FROM ({candidates})
+                    WHERE {conditions}
                     ORDER BY (instr(searchable, ?) > 0) DESC, captured_at DESC, id
                     LIMIT ?""",
-                (self.principal, self.project, *terms, normalized, limit),
+                (*bindings, *terms, normalized, limit),
             ).fetchall()
-        return {"project": self.project, "mode": "lexical",
-                "matches": [dict(row) for row in rows]}
-
+        return {"project": self.project, "mode": "lexical", "matches": [dict(row) for row in rows]}
 
     def require_write(self):
         if self.read_only:
@@ -228,12 +272,13 @@ class Ledger:
         return row
 
     @staticmethod
-    def record_revision(db, memory_id, revision, content, recorded_at, operation):
-        db.execute("INSERT INTO memory_revisions VALUES (?, ?, ?, ?, ?)",
-                   (memory_id, revision, content, recorded_at, operation))
+    def record_revision(db, memory_id, revision, content, recorded_at, operation, effective_on=None):
+        db.execute("INSERT INTO memory_revisions VALUES (?, ?, ?, ?, ?, ?)",
+                   (memory_id, revision, content, recorded_at, operation, effective_on))
 
-    def change(self, operation, memory_id, expected_revision, content=None):
+    def change(self, operation, memory_id, expected_revision, content=None, effective_on=None):
         self.require_write()
+        check_day(effective_on)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = self.target(db, memory_id, trashed=operation == "restore")
@@ -245,6 +290,13 @@ class Ledger:
                 content = row["content"]
             if len(content) > BODY["maxLength"]:
                 raise ToolError("The resulting memory exceeds 4,000 characters.")
+            previous_day = db.execute(
+                """SELECT coalesce(effective_on, substr(recorded_at, 1, 10))
+                   FROM memory_revisions WHERE memory_id = ? AND revision = ?""",
+                (memory_id, expected_revision),
+            ).fetchone()[0]
+            if effective_on is not None and effective_on < previous_day:
+                raise ToolError("The effective date precedes the previous revision.")
             revision = row["revision"] + 1
             trashed = operation == "forget"
             now = datetime.now(timezone.utc).isoformat()
@@ -253,14 +305,14 @@ class Ledger:
                    WHERE id = ?""",
                 (content, f"{content}\n{row['source']}".casefold(), revision, trashed, memory_id),
             )
-            self.record_revision(db, memory_id, revision, content, now, operation)
+            self.record_revision(db, memory_id, revision, content, now, operation, effective_on)
         return {"id": memory_id, "project": self.project, "revision": revision, "trashed": trashed}
 
-    def update(self, id, expected_revision, content):
-        return self.change("update", id, expected_revision, content)
+    def update(self, id, expected_revision, content, effective_on=None):
+        return self.change("update", id, expected_revision, content, effective_on)
 
-    def append(self, id, expected_revision, content):
-        return self.change("append", id, expected_revision, content)
+    def append(self, id, expected_revision, content, effective_on=None):
+        return self.change("append", id, expected_revision, content, effective_on)
 
     def forget(self, id, expected_revision):
         return self.change("forget", id, expected_revision)
@@ -276,7 +328,7 @@ class Ledger:
             result.pop("trashed")
             if revision is not None:
                 historical = db.execute(
-                    "SELECT revision, content, recorded_at, operation FROM memory_revisions "
+                    "SELECT revision, content, recorded_at, operation, effective_on FROM memory_revisions "
                     "WHERE memory_id = ? AND revision = ?", (id, revision),
                 ).fetchone()
                 if historical is None:
@@ -289,7 +341,7 @@ class Ledger:
             db.execute("BEGIN")
             current = self.target(db, id)
             rows = db.execute(
-                """SELECT revision, content, recorded_at, operation FROM memory_revisions
+                """SELECT revision, content, recorded_at, operation, effective_on FROM memory_revisions
                    WHERE memory_id = ? AND revision < ? ORDER BY revision DESC LIMIT ?""",
                 (id, before_revision if before_revision is not None else current["revision"] + 1, limit + 1),
             ).fetchall()
@@ -348,7 +400,7 @@ class Protocol:
             return {"result": {
                 "protocolVersion": version if version in VERSIONS else VERSIONS[0],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "recall-ledger", "version": "0.2.0"},
+                "serverInfo": {"name": "recall-ledger", "version": "0.3.0"},
             }}
         if method == "ping":
             return {"result": {}}
@@ -427,7 +479,12 @@ def main():
     parser.add_argument("--principal", default="local")
     parser.add_argument("--project", default="personal")
     parser.add_argument("--read-only", action="store_true")
-    parser.add_argument("--backup-to", type=Path, help="Copy the entire local database to a new file and exit")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--dashboard", type=int, metavar="PORT",
+                        help="Serve the local dashboard. Use 0 for an available port.")
+    action.add_argument("--call", nargs=2, metavar=("TOOL", "JSON"),
+                        help="Call a local tool once and print JSON")
+    action.add_argument("--backup-to", type=Path, help="Copy the entire local database to a new file and exit")
     args = parser.parse_args()
     for value in (args.principal, args.project):
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", value):
@@ -443,6 +500,27 @@ def main():
         ledger = Ledger(args.db.expanduser().resolve(), args.principal, args.project, args.read_only)
     except (OSError, sqlite3.Error):
         parser.exit(1, "Recall Ledger could not open or initialize storage.\n")
+    if args.dashboard is not None:
+        if not 0 <= args.dashboard <= 65535:
+            parser.error("Use a dashboard port from 0 to 65535.")
+        from dashboard import serve_dashboard
+        try:
+            serve_dashboard(ledger, args.dashboard)
+        except OSError:
+            parser.exit(1, "Could not start the local dashboard. Check the port.\n")
+        return
+    if args.call:
+        name, raw = args.call
+        try:
+            if name not in TOOL_NAMES:
+                raise ToolError("Unknown tool.")
+            params = json.loads(raw)
+            validate(name, params)
+            print(json.dumps(getattr(ledger, name)(**params)))
+        except (ValueError, RecursionError, sqlite3.Error) as error:
+            message = str(error) if isinstance(error, ToolError) else "Invalid JSON or unavailable database."
+            parser.exit(1, message + "\n")
+        return
     serve(ledger)
 
 

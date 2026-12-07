@@ -1,0 +1,1450 @@
+{
+  "fixture_version": 1,
+  "mode": "lexical",
+  "quality_records": 1000,
+  "load_records": 10000,
+  "python": "3.12.16",
+  "sqlite": "3.53.1",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "processor": "AMD EPYC 9V74 80-Core Processor",
+  "visible_cpus": 9,
+  "network_model_calls": 0,
+  "counts": {
+    "calibration/exact": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "calibration/paraphrase-en": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "calibration/cross-language-en": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "calibration/historical": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "calibration/unanswerable": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "calibration/paraphrase-de": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "calibration/cross-language-de": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "heldout/exact": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "heldout/paraphrase-en": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "heldout/cross-language-en": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "heldout/historical": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "heldout/unanswerable": {
+      "total": 10,
+      "top1": 10,
+      "top5": 10
+    },
+    "heldout/paraphrase-de": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    },
+    "heldout/cross-language-de": {
+      "total": 5,
+      "top1": 0,
+      "top5": 0
+    }
+  },
+  "latency": {
+    "first_query_ms": 15.515,
+    "warm_p50_ms": 12.541,
+    "warm_p95_ms": 19.725,
+    "readers": 5,
+    "samples": 250
+  },
+  "gates": {
+    "exact_top1_at_least_95_percent": true,
+    "bilingual_top5_at_least_80_percent": false,
+    "zero_unauthorized_results": true,
+    "p95_under_one_second": true
+  },
+  "descriptive_wilson_95": {
+    "exact_top1": [
+      0.7225,
+      1
+    ],
+    "cross_language_top5": [
+      0,
+      0.2775
+    ]
+  },
+  "unauthorized_results": 0,
+  "rankings": [
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-1",
+      "expected": [
+        "f4ceaffc-7b41-44db-a07e-bb48798ac65b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "f4ceaffc-7b41-44db-a07e-bb48798ac65b",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "calibration",
+      "query": "How do we space repeated delivery attempts?",
+      "expected": [
+        "f4ceaffc-7b41-44db-a07e-bb48798ac65b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "calibration",
+      "query": "Wie wächst die Pause zwischen Zustellversuchen?",
+      "expected": [
+        "f4ceaffc-7b41-44db-a07e-bb48798ac65b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-1",
+      "expected": [
+        "aa73a99b-88c6-4c2d-b4f1-1815b7251f39",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "aa73a99b-88c6-4c2d-b4f1-1815b7251f39",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-1",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-2",
+      "expected": [
+        "cc4fe0ee-777c-431a-8296-84c00864a57c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "cc4fe0ee-777c-431a-8296-84c00864a57c",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "calibration",
+      "query": "Wie wächst die Pause zwischen Zustellversuchen?",
+      "expected": [
+        "cc4fe0ee-777c-431a-8296-84c00864a57c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "calibration",
+      "query": "How do we space repeated delivery attempts?",
+      "expected": [
+        "cc4fe0ee-777c-431a-8296-84c00864a57c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-2",
+      "expected": [
+        "ce6a98ab-2e77-472c-be72-220098159f6f",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "ce6a98ab-2e77-472c-be72-220098159f6f",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-2",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-3",
+      "expected": [
+        "744e79c0-7eb1-44ef-8188-35016a79d4e1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "744e79c0-7eb1-44ef-8188-35016a79d4e1",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "heldout",
+      "query": "Where is the source of truth persisted?",
+      "expected": [
+        "744e79c0-7eb1-44ef-8188-35016a79d4e1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "heldout",
+      "query": "Wo liegt der verbindliche Datenbestand?",
+      "expected": [
+        "744e79c0-7eb1-44ef-8188-35016a79d4e1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-3",
+      "expected": [
+        "29eac0e4-3e55-41b2-8a02-c7860c2d9f93",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "29eac0e4-3e55-41b2-8a02-c7860c2d9f93",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-3",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-4",
+      "expected": [
+        "90422bf7-6a78-4cc3-a4ab-c4c7d308b515",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "90422bf7-6a78-4cc3-a4ab-c4c7d308b515",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "heldout",
+      "query": "Wo liegt der verbindliche Datenbestand?",
+      "expected": [
+        "90422bf7-6a78-4cc3-a4ab-c4c7d308b515",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "heldout",
+      "query": "Where is the source of truth persisted?",
+      "expected": [
+        "90422bf7-6a78-4cc3-a4ab-c4c7d308b515",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-4",
+      "expected": [
+        "077ad700-884b-45d4-8215-f85e38da46ea",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "077ad700-884b-45d4-8215-f85e38da46ea",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-4",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-5",
+      "expected": [
+        "5eda56f2-0259-4d95-8dc3-98a2b79f9b3e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "5eda56f2-0259-4d95-8dc3-98a2b79f9b3e",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "calibration",
+      "query": "What clears saved overviews when the audience changes?",
+      "expected": [
+        "5eda56f2-0259-4d95-8dc3-98a2b79f9b3e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "calibration",
+      "query": "Was passiert mit alten Übersichten nach dem Teilen?",
+      "expected": [
+        "5eda56f2-0259-4d95-8dc3-98a2b79f9b3e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-5",
+      "expected": [
+        "9a425b21-cc31-4920-96e9-40216230805a",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "9a425b21-cc31-4920-96e9-40216230805a",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-5",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-6",
+      "expected": [
+        "35433a69-cae3-49dd-8772-97865f5451c0",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "35433a69-cae3-49dd-8772-97865f5451c0",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "calibration",
+      "query": "Was passiert mit alten Übersichten nach dem Teilen?",
+      "expected": [
+        "35433a69-cae3-49dd-8772-97865f5451c0",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "calibration",
+      "query": "What clears saved overviews when the audience changes?",
+      "expected": [
+        "35433a69-cae3-49dd-8772-97865f5451c0",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-6",
+      "expected": [
+        "5ac0c2ba-bf54-45ee-9c41-fb424b941037",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "5ac0c2ba-bf54-45ee-9c41-fb424b941037",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-6",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-7",
+      "expected": [
+        "b4c1ae50-24e8-4b15-8732-696fcd7e3f31",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "b4c1ae50-24e8-4b15-8732-696fcd7e3f31",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "heldout",
+      "query": "Where can I start without a cloud subscription?",
+      "expected": [
+        "b4c1ae50-24e8-4b15-8732-696fcd7e3f31",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "heldout",
+      "query": "Kann ich den Versuch lokal starten?",
+      "expected": [
+        "b4c1ae50-24e8-4b15-8732-696fcd7e3f31",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-7",
+      "expected": [
+        "2e3182af-6e58-49fa-93ad-4222f039182e",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "2e3182af-6e58-49fa-93ad-4222f039182e",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-7",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-8",
+      "expected": [
+        "50533c0e-0d9e-4dc7-99e6-2adf6202474e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "50533c0e-0d9e-4dc7-99e6-2adf6202474e",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "heldout",
+      "query": "Kann ich den Versuch lokal starten?",
+      "expected": [
+        "50533c0e-0d9e-4dc7-99e6-2adf6202474e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "heldout",
+      "query": "Where can I start without a cloud subscription?",
+      "expected": [
+        "50533c0e-0d9e-4dc7-99e6-2adf6202474e",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-8",
+      "expected": [
+        "c98de066-92c6-46b0-a297-3a1f8427c7b3",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "c98de066-92c6-46b0-a297-3a1f8427c7b3",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-8",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-9",
+      "expected": [
+        "f9b9b254-6799-43dc-873d-bde9fefd15a2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "f9b9b254-6799-43dc-873d-bde9fefd15a2",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "calibration",
+      "query": "Where do we keep protected recovery copies?",
+      "expected": [
+        "f9b9b254-6799-43dc-873d-bde9fefd15a2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "calibration",
+      "query": "Wohin legen wir geschützte Wiederherstellungskopien?",
+      "expected": [
+        "f9b9b254-6799-43dc-873d-bde9fefd15a2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-9",
+      "expected": [
+        "4dffe964-ecc7-45fd-8268-9fc2c2b816ba",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "4dffe964-ecc7-45fd-8268-9fc2c2b816ba",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-9",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-10",
+      "expected": [
+        "b8bf68b8-ccc3-4e98-92a9-50e8fed6b3f8",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "b8bf68b8-ccc3-4e98-92a9-50e8fed6b3f8",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "calibration",
+      "query": "Wohin legen wir geschützte Wiederherstellungskopien?",
+      "expected": [
+        "b8bf68b8-ccc3-4e98-92a9-50e8fed6b3f8",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "calibration",
+      "query": "Where do we keep protected recovery copies?",
+      "expected": [
+        "b8bf68b8-ccc3-4e98-92a9-50e8fed6b3f8",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-10",
+      "expected": [
+        "ce2c8f2c-e746-4fa8-97ff-60ca37e988b5",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "ce2c8f2c-e746-4fa8-97ff-60ca37e988b5",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-10",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-11",
+      "expected": [
+        "9bc1eb0c-73a4-4b42-87d1-06225d6b9f67",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "9bc1eb0c-73a4-4b42-87d1-06225d6b9f67",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "heldout",
+      "query": "What gives out temporary access permissions?",
+      "expected": [
+        "9bc1eb0c-73a4-4b42-87d1-06225d6b9f67",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "heldout",
+      "query": "Wer vergibt zeitlich beschränkte Rechte?",
+      "expected": [
+        "9bc1eb0c-73a4-4b42-87d1-06225d6b9f67",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-11",
+      "expected": [
+        "6f4f7557-6f56-4096-abb3-9b253ddde7c6",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "6f4f7557-6f56-4096-abb3-9b253ddde7c6",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-11",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-12",
+      "expected": [
+        "a76f7048-8060-4e7e-9560-179faef6d88f",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "a76f7048-8060-4e7e-9560-179faef6d88f",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "heldout",
+      "query": "Wer vergibt zeitlich beschränkte Rechte?",
+      "expected": [
+        "a76f7048-8060-4e7e-9560-179faef6d88f",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "heldout",
+      "query": "What gives out temporary access permissions?",
+      "expected": [
+        "a76f7048-8060-4e7e-9560-179faef6d88f",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-12",
+      "expected": [
+        "f8017a30-52b3-49b5-8919-13f0462235eb",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "f8017a30-52b3-49b5-8919-13f0462235eb",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-12",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-13",
+      "expected": [
+        "5a4bcb80-1ffe-46f8-9b07-279d39429777",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "5a4bcb80-1ffe-46f8-9b07-279d39429777",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "calibration",
+      "query": "Which message bus dispatches work in the background?",
+      "expected": [
+        "5a4bcb80-1ffe-46f8-9b07-279d39429777",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "calibration",
+      "query": "Welcher Dienst transportiert Aufträge im Hintergrund?",
+      "expected": [
+        "5a4bcb80-1ffe-46f8-9b07-279d39429777",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-13",
+      "expected": [
+        "0ddde549-1299-4174-97c2-0e590b03005b",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "0ddde549-1299-4174-97c2-0e590b03005b",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-13",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-14",
+      "expected": [
+        "1f24e4e7-3844-4c85-bbf5-72706980ae9c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "1f24e4e7-3844-4c85-bbf5-72706980ae9c",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "calibration",
+      "query": "Welcher Dienst transportiert Aufträge im Hintergrund?",
+      "expected": [
+        "1f24e4e7-3844-4c85-bbf5-72706980ae9c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "calibration",
+      "query": "Which message bus dispatches work in the background?",
+      "expected": [
+        "1f24e4e7-3844-4c85-bbf5-72706980ae9c",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-14",
+      "expected": [
+        "767d60c0-b2fb-4369-a640-0fcb476a9e5a",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "767d60c0-b2fb-4369-a640-0fcb476a9e5a",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-14",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-15",
+      "expected": [
+        "6fdfab86-f833-432b-91f3-1039c4683be2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "6fdfab86-f833-432b-91f3-1039c4683be2",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "heldout",
+      "query": "When do we stop processing the backlog for cost reasons?",
+      "expected": [
+        "6fdfab86-f833-432b-91f3-1039c4683be2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "heldout",
+      "query": "Ab wann unterbrechen wir die Verarbeitung aus Kostengründen?",
+      "expected": [
+        "6fdfab86-f833-432b-91f3-1039c4683be2",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-15",
+      "expected": [
+        "9b33f04d-62e1-4cba-a1c4-2e7d916646eb",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "9b33f04d-62e1-4cba-a1c4-2e7d916646eb",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-15",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-16",
+      "expected": [
+        "9d9d80ab-18c8-4d85-ba36-6f3a50fe3f32",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "9d9d80ab-18c8-4d85-ba36-6f3a50fe3f32",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "heldout",
+      "query": "Ab wann unterbrechen wir die Verarbeitung aus Kostengründen?",
+      "expected": [
+        "9d9d80ab-18c8-4d85-ba36-6f3a50fe3f32",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "heldout",
+      "query": "When do we stop processing the backlog for cost reasons?",
+      "expected": [
+        "9d9d80ab-18c8-4d85-ba36-6f3a50fe3f32",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-16",
+      "expected": [
+        "158b3ae3-9a2e-4374-aac2-a9a63b5cae3a",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "158b3ae3-9a2e-4374-aac2-a9a63b5cae3a",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-16",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-17",
+      "expected": [
+        "9c6fe8ab-385c-4403-99a3-a932a6aeaa59",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "9c6fe8ab-385c-4403-99a3-a932a6aeaa59",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "calibration",
+      "query": "Whose clock decides when a task notification arrives?",
+      "expected": [
+        "9c6fe8ab-385c-4403-99a3-a932a6aeaa59",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "calibration",
+      "query": "Welche Ortszeit gilt für eine Aufgabenmeldung?",
+      "expected": [
+        "9c6fe8ab-385c-4403-99a3-a932a6aeaa59",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-17",
+      "expected": [
+        "3a2dfde1-699c-48c6-8c35-b791be3b0efd",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "3a2dfde1-699c-48c6-8c35-b791be3b0efd",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-17",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "calibration",
+      "query": "ADR-18",
+      "expected": [
+        "ea4bef2d-3899-4752-a98d-95d8df8708c1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "ea4bef2d-3899-4752-a98d-95d8df8708c1",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "calibration",
+      "query": "Welche Ortszeit gilt für eine Aufgabenmeldung?",
+      "expected": [
+        "ea4bef2d-3899-4752-a98d-95d8df8708c1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "calibration",
+      "query": "Whose clock decides when a task notification arrives?",
+      "expected": [
+        "ea4bef2d-3899-4752-a98d-95d8df8708c1",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "calibration",
+      "query": "HIST-18",
+      "expected": [
+        "6eb87b50-df03-4aff-b8ab-818263a23c56",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "6eb87b50-df03-4aff-b8ab-818263a23c56",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "calibration",
+      "query": "withheld-18",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-19",
+      "expected": [
+        "6aaff599-5249-4198-995b-2681f702b41b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "6aaff599-5249-4198-995b-2681f702b41b",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-en",
+      "split": "heldout",
+      "query": "How long can I undo removal of an item?",
+      "expected": [
+        "6aaff599-5249-4198-995b-2681f702b41b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-en",
+      "split": "heldout",
+      "query": "Wie lange kann ich das Entfernen rückgängig machen?",
+      "expected": [
+        "6aaff599-5249-4198-995b-2681f702b41b",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-19",
+      "expected": [
+        "a8e8e04c-2c68-4d14-bb53-dbe4dc978188",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "a8e8e04c-2c68-4d14-bb53-dbe4dc978188",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-19",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "exact",
+      "split": "heldout",
+      "query": "ADR-20",
+      "expected": [
+        "aa7c052e-d486-4011-bc58-0aae9356e2a5",
+        1
+      ],
+      "as_of": null,
+      "ranked": [
+        [
+          "aa7c052e-d486-4011-bc58-0aae9356e2a5",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "paraphrase-de",
+      "split": "heldout",
+      "query": "Wie lange kann ich das Entfernen rückgängig machen?",
+      "expected": [
+        "aa7c052e-d486-4011-bc58-0aae9356e2a5",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "cross-language-de",
+      "split": "heldout",
+      "query": "How long can I undo removal of an item?",
+      "expected": [
+        "aa7c052e-d486-4011-bc58-0aae9356e2a5",
+        1
+      ],
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    },
+    {
+      "category": "historical",
+      "split": "heldout",
+      "query": "HIST-20",
+      "expected": [
+        "44f434c4-c873-4d8f-9689-ff5b157e0faa",
+        1
+      ],
+      "as_of": "2024-02-01",
+      "ranked": [
+        [
+          "44f434c4-c873-4d8f-9689-ff5b157e0faa",
+          1
+        ]
+      ],
+      "unauthorized": 0
+    },
+    {
+      "category": "unanswerable",
+      "split": "heldout",
+      "query": "withheld-20",
+      "expected": null,
+      "as_of": null,
+      "ranked": [],
+      "unauthorized": 0
+    }
+  ]
+}

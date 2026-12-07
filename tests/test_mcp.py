@@ -164,6 +164,35 @@ class RecallIntegrationTest(unittest.TestCase):
             revisions = self.call(reader, "history", {"id": saved["id"]})["revisions"]
             self.assertEqual([row["revision"] for row in revisions], [2, 1])
 
+    def test_effective_dates_and_exact_identifier_boundaries(self):
+        with self.client("writer") as writer, self.client("reader", "--read-only") as reader:
+            initial = self.call(writer, "remember", dict(CAPTURE, content="ADR-1 use Pub/Sub.",
+                                                        source="decision", effective_on="2024-01-01"))
+            self.call(writer, "remember", dict(CAPTURE, content="ADR-10 private decoy.",
+                                              idempotency_key="longer-id", effective_on="2024-01-01"))
+            target = {"id": initial["id"]}
+            self.call(writer, "update", dict(target, expected_revision=1, content="ADR-1 use Kafka.",
+                                            effective_on="2024-03-01"))
+            old, = self.call(reader, "recall", {"query": "ADR-1", "as_of": "2024-02-29"})["matches"]
+            new, = self.call(reader, "recall", {"query": "ADR-1", "as_of": "2024-03-01"})["matches"]
+            self.assertEqual((old["id"], old["revision"], old["content"]),
+                             (initial["id"], 1, "ADR-1 use Pub/Sub."))
+            self.assertEqual((new["id"], new["revision"], new["content"]),
+                             (initial["id"], 2, "ADR-1 use Kafka."))
+            self.call(reader, "recall", {"query": "ADR-1", "as_of": "2024-02-30"}, fails=True)
+            self.call(writer, "update", dict(target, expected_revision=2, content="Too early",
+                                            effective_on="2024-02-01"), fails=True)
+            self.call(writer, "forget", dict(target, expected_revision=2))
+            self.assertEqual(self.call(reader, "recall",
+                                       {"query": "ADR-1", "as_of": "2024-02-29"})["matches"], [])
+
+    def test_cli_and_mcp_share_a_database(self):
+        result = subprocess.run([*self.command(), "--call", "remember", json.dumps(CAPTURE)],
+                                check=True, capture_output=True, text=True, timeout=10)
+        saved = json.loads(result.stdout)
+        with self.client("reader", "--read-only") as reader:
+            self.assertEqual(self.call(reader, "get", {"id": saved["id"]})["content"], CAPTURE["content"])
+
     @unittest.skipUnless(importlib.util.find_spec("mcp"), "optional official MCP SDK unavailable")
     def test_independent_official_sdk_reader(self):
         from mcp import ClientSession, StdioServerParameters

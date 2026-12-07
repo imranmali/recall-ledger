@@ -29,7 +29,7 @@ For a second client that accepts an `mcpServers` JSON configuration, add this en
 
 In client A, call `remember` with `content`, `source` and an `idempotency_key` such as `atlas-adr17-v1`. Reuse the key if the same capture times out. In client B, call `recall` with `query: "ADR-17"`. Compare the ID, revision and source in both results. `recall` accepts a limit from 1 to 10 and returns an empty list when nothing matches. Search matches all query terms as case-insensitive substrings and prioritizes a contiguous phrase match. Keep the database on a local disk.
 
-The OS account and client launch configuration define the trust boundary. Principal and project settings scope tool results, while programs with access to the database file can read it directly or launch the server with different settings. This pilot is for trusted clients on a single machine. Remote authentication, effective-date queries, semantic retrieval, and team access are future milestones.
+The OS account and client launch configuration define the trust boundary. Principal and project settings scope tool results, while programs with access to the database file can read it directly or launch the server with different settings. This pilot is for trusted clients on a single machine. Remote authentication, semantic retrieval, and team access are future milestones.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -55,6 +55,21 @@ python3 recall_ledger.py --db /absolute/path/to/memory.sqlite3 --backup-to /abso
 ```
 
 Open the snapshot using a separate client configuration with `--db /absolute/path/to/backup.sqlite3 --read-only`, then compare a known ID and its history. A snapshot holds every project, prior revision and trashed record present at backup time. Protect it like the original database. Restoring an older snapshot rolls back subsequent changes, including trash actions.
+
+## Local dashboard, CLI and effective dates
+
+Start the capture/search dashboard bound to loopback. Open the full URL printed in your terminal. It contains a session credential. Anyone who receives it while the process runs can use the configured local scope.
+
+```bash
+python3 recall_ledger.py --project atlas --dashboard 0
+python3 recall_ledger.py --project atlas --call recall '{"query":"ADR-17"}'
+```
+
+MCP, the dashboard and one-shot CLI commands share storage when the database, principal and project settings match. The dashboard provides capture and recall. Use MCP or the CLI for edits, trash, history and export.
+
+Use `effective_on` on capture or edit and `as_of` on recall with a UTC calendar date such as `2024-02-29`. An edit cannot precede the previous revision's date. Multiple revisions on the same day resolve to the latest revision, and records in current trash stay hidden from historical search. Launch a writable client once after updating to migrate the SQLite file.
+
+See the [reproducible benchmark and measured results](benchmarks/README.md). Local exact and historical recall passed on the synthetic holdout. The bilingual quality gate remains unmet.
 
 ## Planned product
 

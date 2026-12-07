@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recall Ledger</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172826; background: #f3f5ef; }
+    body { max-width: 62rem; margin: auto; padding: 2rem 1rem; }
+    h1 { font-family: Georgia, serif; font-size: clamp(2.5rem, 7vw, 4rem); margin: 0 0 1.5rem; }
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; align-items: start; }
+    form, article { background: white; border: 1px solid #becdc3; border-radius: .75rem; padding: 1rem; }
+    form { display: grid; gap: .75rem; }
+    input, textarea, button { font: inherit; padding: .65rem; }
+    input, textarea { width: 100%; box-sizing: border-box; border: 1px solid #758983; border-radius: .35rem; }
+    textarea { min-height: 7rem; }
+    button { background: #205951; color: white; border: 0; border-radius: .35rem; cursor: pointer; }
+    h2 { margin: 0; }
+    article { margin-top: .75rem; overflow-wrap: anywhere; }
+    article p { white-space: pre-wrap; }
+    :focus-visible { outline: 3px solid #9a5527; outline-offset: 3px; }
+  </style>
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <h1>Recall Ledger</h1>
+  <div class="panels">
+    <form id="capture">
+      <h2>Save a memory</h2>
+      <label>Memory <textarea name="content" required maxlength="4000"></textarea></label>
+      <label>Source <input name="source" required maxlength="256"></label>
+      <button>Save memory</button>
+    </form>
+    <div>
+      <form id="search">
+        <h2>Search memories</h2>
+        <label>Query <input name="query" required maxlength="256"></label>
+        <label>As of (optional) <input name="as_of" type="date"></label>
+        <button>Search</button>
+      </form>
+      <section id="matches" aria-label="Search results"></section>
+    </div>
+  </div>
+  <p id="status" role="status"></p>
+</body>
+</html>
